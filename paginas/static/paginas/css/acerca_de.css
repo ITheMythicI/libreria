@@ -1,0 +1,12 @@
+.tarjeta-acerca {
+  background: #ffffff;
+  border: 1px solid #e2d3c1;
+  border-left: 5px solid #c2671f;
+  border-radius: 0.75rem;
+  box-shadow: 0 4px 14px rgba(122, 62, 18, 0.08);
+  padding: 2rem;
+}
+
+.tarjeta-acerca img {
+  filter: drop-shadow(0 4px 8px rgba(122, 62, 18, 0.18));
+}

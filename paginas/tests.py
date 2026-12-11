@@ -1,7 +1,7 @@
 from django.test import SimpleTestCase
 from django.urls import resolve, reverse
 
-from .views import VistaInicio
+from .views import VistaAcercaDe, VistaInicio
 
 
 class PruebasPaginaInicio(SimpleTestCase):
@@ -39,3 +39,38 @@ class PruebasPaginaInicio(SimpleTestCase):
         vista = resolve("/")
         self.assertEqual(vista.func.view_class, VistaInicio)
         self.assertEqual(vista.url_name, "inicio")
+
+    def test_pie_pagina_contiene_anio(self):
+        self.assertContains(self.respuesta, '<span id="anio"></span>', html=True)
+
+    def test_favicon_y_sin_css_de_acerca_de(self):
+        self.assertContains(self.respuesta, "/static/img/favicon.svg")
+        self.assertNotContains(self.respuesta, "/static/paginas/css/acerca_de.css")
+
+
+class PruebasPaginaAcercaDe(SimpleTestCase):
+    def setUp(self):
+        url = reverse("acerca_de")
+        self.respuesta = self.client.get(url)
+
+    def test_url_existe_en_ubicacion_correcta(self):
+        respuesta = self.client.get("/acerca-de/")
+        self.assertEqual(respuesta.status_code, 200)
+
+    def test_plantilla_acerca_de(self):
+        self.assertTemplateUsed(self.respuesta, "acerca_de.html")
+        self.assertTemplateUsed(self.respuesta, "_base.html")
+        self.assertContains(self.respuesta, "<h1>Acerca de</h1>", html=True)
+
+    def test_url_resuelve_vista_acerca_de(self):
+        vista = resolve("/acerca-de/")
+        self.assertEqual(vista.func.view_class, VistaAcercaDe)
+        self.assertEqual(vista.url_name, "acerca_de")
+
+    def test_archivos_estaticos(self):
+        self.assertContains(self.respuesta, "bootstrap.min.css")
+        self.assertContains(self.respuesta, "/static/css/base.css")
+        self.assertContains(self.respuesta, "/static/js/base.js")
+        self.assertContains(self.respuesta, "/static/img/logo.svg", count=2)
+        self.assertContains(self.respuesta, "/static/img/favicon.svg")
+        self.assertContains(self.respuesta, "/static/paginas/css/acerca_de.css")
