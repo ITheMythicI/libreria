@@ -1,11 +1,16 @@
 from pathlib import Path
 from django.contrib.messages import constants as messages
+from environs import Env
+
+env = Env()
+env.read_env()
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-SECRET_KEY = "django-insecure-libreria-desarrollo-local-u3-22130850"
-DEBUG = True
-ALLOWED_HOSTS = ["localhost", "127.0.0.1"]
+SECRET_KEY = env.str("SECRET_KEY")
+DEBUG = env.bool("DEBUG", default=False)
+ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=["localhost", "127.0.0.1"])
+CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -59,16 +64,7 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "config.wsgi.application"
 
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.postgresql",
-        "NAME": "postgres",
-        "USER": "postgres",
-        "PASSWORD": "postgres",
-        "HOST": "db",
-        "PORT": 5432,
-    }
-}
+DATABASES = {"default": env.dj_db_url("DATABASE_URL")}
 
 AUTH_PASSWORD_VALIDATORS = [
     {
@@ -114,8 +110,21 @@ ACCOUNT_LOGIN_METHODS = {"email"}
 ACCOUNT_SIGNUP_FIELDS = ["email*", "password1*", "password2*"]
 ACCOUNT_SESSION_REMEMBER = True
 
+
+def llaves_sociales(prefijo):
+    """Llaves de un proveedor leídas del entorno; lista vacía si no están."""
+    client_id = env.str(f"{prefijo}_CLIENT_ID", default="")
+    if not client_id:
+        return []
+    return [{"client_id": client_id, "secret": env.str(f"{prefijo}_SECRET")}]
+
+
 SOCIALACCOUNT_PROVIDERS = {
+    "discord": {"APPS": llaves_sociales("DISCORD")},
+    "github": {"APPS": llaves_sociales("GITHUB")},
+    "gitlab": {"APPS": llaves_sociales("GITLAB")},
     "google": {
+        "APPS": llaves_sociales("GOOGLE"),
         "AUTH_PARAMS": {"prompt": "select_account"},
     },
 }

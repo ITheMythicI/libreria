@@ -2,7 +2,7 @@ from datetime import date
 
 from allauth.socialaccount.models import SocialApp
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import resolve, reverse
 
 from .forms import FormularioCambioUsuario, FormularioCreacionUsuario
@@ -137,6 +137,7 @@ class PruebasIngreso(TestCase):
         self.assertFalse(inicio.wsgi_request.user.is_authenticated)
 
 
+@override_settings(SOCIALACCOUNT_PROVIDERS={})
 class PruebasRedesSociales(TestCase):
     proveedores = ["discord", "github", "gitlab", "google"]
 
@@ -172,13 +173,22 @@ class PruebasRedesSociales(TestCase):
         self.assertIn("client_id=id-de-prueba", ubicacion)
         self.assertIn("github%2Flogin%2Fcallback", ubicacion)
 
+    @override_settings(
+        SOCIALACCOUNT_PROVIDERS={
+            "google": {
+                "APPS": [
+                    {
+                        "client_id": "id-google-prueba",
+                        "secret": "secreto-google-prueba",
+                    }
+                ],
+                "AUTH_PARAMS": {"prompt": "select_account"},
+            }
+        }
+    )
     def test_google_incluye_prompt_select_account(self):
-        SocialApp.objects.create(
-            provider="google",
-            name="Google",
-            client_id="id-de-prueba",
-            secret="secreto-de-prueba",
-        )
         respuesta = self.client.post(reverse("google_login"))
         self.assertEqual(respuesta.status_code, 302)
-        self.assertIn("prompt=select_account", respuesta["Location"])
+        ubicacion = respuesta["Location"]
+        self.assertIn("prompt=select_account", ubicacion)
+        self.assertIn("client_id=id-google-prueba", ubicacion)
