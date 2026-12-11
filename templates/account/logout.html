@@ -1,0 +1,16 @@
+{% extends "allauth/layouts/manage.html" %}
+
+{% block head_title %}Cerrar sesión{% endblock head_title %}
+
+{% block content %}
+  <h1 class="h3 mb-3">Cerrar sesión</h1>
+  <p>¿Seguro que deseas cerrar tu sesión en la Librería?</p>
+  <form method="post" action="{% url 'account_logout' %}" class="d-flex gap-2">
+    {% csrf_token %}
+    {% if redirect_field_value %}
+      <input type="hidden" name="{{ redirect_field_name }}" value="{{ redirect_field_value }}">
+    {% endif %}
+    <button type="submit" class="btn btn-danger">Sí, cerrar sesión</button>
+    <a href="{% url 'inicio' %}" class="btn btn-outline-secondary">Cancelar</a>
+  </form>
+{% endblock content %}
