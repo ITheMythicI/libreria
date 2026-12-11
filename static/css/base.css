@@ -1,0 +1,13 @@
+body {
+  background: #f8f5ef;
+}
+
+h1 {
+  color: #7a3e12;
+}
+
+.navbar .nav-link.active {
+  color: #7a3e12;
+  font-weight: 600;
+  border-bottom: 2px solid #c2671f;
+}
