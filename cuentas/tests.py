@@ -1,5 +1,6 @@
 from datetime import date
 
+from allauth.socialaccount.models import SocialApp
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import resolve, reverse
@@ -134,3 +135,50 @@ class PruebasIngreso(TestCase):
         self.assertRedirects(respuesta, reverse("inicio"))
         inicio = self.client.get(reverse("inicio"))
         self.assertFalse(inicio.wsgi_request.user.is_authenticated)
+
+
+class PruebasRedesSociales(TestCase):
+    proveedores = ["discord", "github", "gitlab", "google"]
+
+    def test_sin_aplicaciones_no_hay_botones(self):
+        respuesta = self.client.get(reverse("account_login"))
+        self.assertNotContains(respuesta, "Continuar con")
+
+    def test_botones_de_proveedores(self):
+        for proveedor in self.proveedores:
+            SocialApp.objects.create(
+                provider=proveedor,
+                name=proveedor.capitalize(),
+                client_id="id-de-prueba",
+                secret="secreto-de-prueba",
+            )
+        respuesta = self.client.get(reverse("account_login"))
+        self.assertContains(respuesta, "Continuar con Discord")
+        self.assertContains(respuesta, "Continuar con GitHub")
+        self.assertContains(respuesta, "Continuar con GitLab")
+        self.assertContains(respuesta, "Continuar con Google")
+
+    def test_github_redirige_al_proveedor(self):
+        SocialApp.objects.create(
+            provider="github",
+            name="GitHub",
+            client_id="id-de-prueba",
+            secret="secreto-de-prueba",
+        )
+        respuesta = self.client.post(reverse("github_login"))
+        self.assertEqual(respuesta.status_code, 302)
+        ubicacion = respuesta["Location"]
+        self.assertTrue(ubicacion.startswith("https://github.com/login/oauth/authorize"))
+        self.assertIn("client_id=id-de-prueba", ubicacion)
+        self.assertIn("github%2Flogin%2Fcallback", ubicacion)
+
+    def test_google_incluye_prompt_select_account(self):
+        SocialApp.objects.create(
+            provider="google",
+            name="Google",
+            client_id="id-de-prueba",
+            secret="secreto-de-prueba",
+        )
+        respuesta = self.client.post(reverse("google_login"))
+        self.assertEqual(respuesta.status_code, 302)
+        self.assertIn("prompt=select_account", respuesta["Location"])
