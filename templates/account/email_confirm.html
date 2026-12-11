@@ -1,0 +1,21 @@
+{% extends "account/base_entrance.html" %}
+
+{% block head_title %}Confirmar correo{% endblock head_title %}
+
+{% block content %}
+  <h1 class="h3 mb-3">Confirmar correo electrónico</h1>
+  {% if confirmation %}
+    {% if can_confirm %}
+      <p>¿Confirmas que <strong>{{ confirmation.email_address.email }}</strong> pertenece a tu cuenta en la Librería?</p>
+      <form method="post" action="{% url 'account_confirm_email' confirmation.key %}">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-primary">Sí, confirmar</button>
+      </form>
+    {% else %}
+      <p>No fue posible confirmar <strong>{{ confirmation.email_address.email }}</strong> porque ya está confirmado por otra cuenta.</p>
+    {% endif %}
+  {% else %}
+    <p>Este enlace de confirmación venció o no es válido.</p>
+    <a href="{% url 'account_login' %}" class="btn btn-outline-primary">Ir a iniciar sesión</a>
+  {% endif %}
+{% endblock content %}
