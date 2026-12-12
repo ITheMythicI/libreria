@@ -353,3 +353,66 @@ class PruebasPermisos(TestCase):
             set(moderacion.permissions.values_list("codename", flat=True)),
             {"moderar_resenas"},
         )
+
+
+class PruebasBusqueda(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        Libro.objects.create(titulo="Pedro Páramo", autor="Juan Rulfo", precio="189.00")
+        Libro.objects.create(titulo="Aura", autor="Carlos Fuentes", precio="159.00")
+        cls.url = reverse("busqueda")
+
+    def buscar(self, consulta, **extra):
+        params = {"q": consulta, **extra}
+        return self.client.get(self.url, params)
+
+    def test_por_titulo_sin_acentos_ni_mayusculas(self):
+        respuesta = self.buscar("PARAMO")
+        self.assertContains(respuesta, "Pedro Páramo")
+        self.assertNotContains(respuesta, "Aura")
+
+    def test_por_autor(self):
+        respuesta = self.buscar("fuentes")
+        self.assertContains(respuesta, "Aura")
+        self.assertNotContains(respuesta, "Pedro Páramo")
+
+    def test_sin_resultados(self):
+        respuesta = self.buscar("Cervantes")
+        self.assertContains(respuesta, "No encontramos libros con «Cervantes»")
+
+    def test_consulta_vacia(self):
+        respuesta = self.buscar("   ")
+        self.assertContains(respuesta, "Escribe parte del título o del autor")
+        self.assertEqual(len(respuesta.context["libros"]), 0)
+
+    def test_la_consulta_se_escapa(self):
+        respuesta = self.buscar("<b>hola</b>")
+        self.assertContains(respuesta, "&lt;b&gt;hola&lt;/b&gt;")
+        self.assertNotContains(respuesta, "<b>hola</b>")
+
+    def test_paginacion_conserva_la_consulta(self):
+        for i in range(1, 13):
+            Libro.objects.create(
+                titulo=f"Antología Mexicana {i:02d}",
+                autor="Varios Autores",
+                precio="150.00",
+            )
+        pagina_1 = self.buscar("antologia")
+        self.assertTrue(pagina_1.context["is_paginated"])
+        self.assertEqual(len(pagina_1.context["libros"]), 10)
+        self.assertContains(pagina_1, "?q=antologia&page=2")
+
+        pagina_2 = self.buscar("antologia", page=2)
+        self.assertEqual(len(pagina_2.context["libros"]), 2)
+        self.assertContains(pagina_2, "Antología Mexicana 11")
+        self.assertContains(pagina_2, "Antología Mexicana 12")
+
+    def test_filtro_precio_maximo(self):
+        respuesta = self.buscar("a", max="170")
+        self.assertContains(respuesta, "Aura")
+        self.assertNotContains(respuesta, "Pedro Páramo")
+
+    def test_filtro_precio_maximo_invalido_se_ignora(self):
+        respuesta = self.buscar("paramo", max="no-es-numero")
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, "Pedro Páramo")

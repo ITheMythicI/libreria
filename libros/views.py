@@ -1,12 +1,15 @@
+from decimal import Decimal, InvalidOperation
+
 from django.contrib.auth.mixins import (
     LoginRequiredMixin,
     PermissionRequiredMixin,
     UserPassesTestMixin,
 )
 from django.contrib.messages.views import SuccessMessageMixin
-from django.db.models import Avg
+from django.db.models import Avg, Q
 from django.shortcuts import get_object_or_404
 from django.urls import reverse_lazy
+from django.utils.http import urlencode
 from django.views.generic import (
     CreateView,
     DeleteView,
@@ -15,9 +18,10 @@ from django.views.generic import (
     UpdateView,
 )
 
+from ordenes.models import Orden
+
 from .forms import FormularioResena
 from .models import Libro, Resena
-from ordenes.models import Orden
 
 
 class VistaListaLibros(ListView):
@@ -26,7 +30,53 @@ class VistaListaLibros(ListView):
     template_name = "libros/lista_libros.html"
 
     def get_queryset(self):
-        return Libro.objects.annotate(promedio=Avg("resenas__calificacion"))
+        return Libro.objects.annotate(promedio=Avg("resenas__calificacion")).order_by(
+            "titulo"
+        )
+
+
+class VistaBusqueda(ListView):
+    context_object_name = "libros"
+    template_name = "libros/busqueda.html"
+    paginate_by = 10
+
+    def get_queryset(self):
+        self.consulta = self.request.GET.get("q", "").strip()
+        self.max_precio_str = self.request.GET.get("max", "").strip()
+        self.max_precio = None
+        if self.max_precio_str:
+            try:
+                valor = Decimal(self.max_precio_str)
+                if valor >= 0:
+                    self.max_precio = valor
+            except InvalidOperation:
+                self.max_precio = None
+
+        if not self.consulta and self.max_precio is None:
+            return Libro.objects.none()
+
+        qs = Libro.objects.annotate(promedio=Avg("resenas__calificacion"))
+        if self.consulta:
+            qs = qs.filter(
+                Q(titulo__unaccent__icontains=self.consulta)
+                | Q(autor__unaccent__icontains=self.consulta)
+            )
+        if self.max_precio is not None:
+            qs = qs.filter(precio__lte=self.max_precio)
+        return qs.order_by("titulo")
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["consulta"] = self.consulta
+        context["max_precio"] = self.max_precio_str
+        context["hay_filtros"] = bool(self.consulta) or self.max_precio is not None
+        params = {}
+        if self.consulta:
+            params["q"] = self.consulta
+        if self.max_precio_str:
+            params["max"] = self.max_precio_str
+        context["parametros_busqueda"] = urlencode(params)
+        return context
 
 
 class VistaDetalleLibro(DetailView):
