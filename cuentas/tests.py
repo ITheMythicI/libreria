@@ -178,6 +178,16 @@ class PruebasIngreso(TestCase):
         inicio = self.client.get(reverse("inicio"))
         self.assertFalse(inicio.wsgi_request.user.is_authenticated)
 
+    def test_bloqueo_tras_cinco_intentos_fallidos(self):
+        url = reverse("account_login")
+        for _ in range(5):
+            self.client.post(url, {"login": "ana@ejemplo.mx", "password": "otra-clave"})
+        respuesta = self.client.post(
+            url, {"login": "ana@ejemplo.mx", "password": "Clave-segura-2026"}
+        )
+        self.assertContains(respuesta, "Demasiados intentos fallidos")
+        self.assertFalse(respuesta.wsgi_request.user.is_authenticated)
+
 
 @override_settings(SOCIALACCOUNT_PROVIDERS={})
 class PruebasRedesSociales(TestCase):

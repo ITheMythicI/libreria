@@ -159,3 +159,40 @@ class PruebasOrdenes(TestCase):
         self.client.force_login(self.lectora)
         respuesta = self.client.get(reverse("mis_ordenes"))
         self.assertContains(respuesta, "Aura")
+
+    def test_mis_compras_requiere_sesion(self):
+        respuesta = self.client.get(reverse("mis_ordenes"))
+        url_login = f"{reverse('account_login')}?{urlencode({'next': reverse('mis_ordenes')})}"
+        self.assertRedirects(respuesta, url_login)
+
+    def test_orden_exito_no_expone_orden_ajena(self):
+        Orden.objects.create(
+            comprador=self.lectora,
+            libro=self.libro,
+            precio="159.00",
+            estado=Orden.Estado.PAGADA,
+            sesion_stripe="cs_privada_999",
+        )
+        otro = get_user_model().objects.create_user(
+            username="curioso", email="curioso@ejemplo.mx", password="Clave-segura-2026"
+        )
+        self.client.force_login(otro)
+        respuesta = self.client.get(reverse("orden_exito"), {"session_id": "cs_privada_999"})
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertIsNone(respuesta.context["orden"])
+        self.assertNotContains(respuesta, "Aura")
+
+    @patch("ordenes.views.cliente_stripe")
+    def test_comprar_libro_ya_comprado_no_crea_nueva_orden(self, cliente_stripe):
+        Orden.objects.create(
+            comprador=self.lectora,
+            libro=self.libro,
+            precio="159.00",
+            estado=Orden.Estado.PAGADA,
+        )
+        self.client.force_login(self.lectora)
+        respuesta = self.client.post(self.url, follow=True)
+        self.assertRedirects(respuesta, self.libro.get_absolute_url())
+        self.assertContains(respuesta, "Ya compraste este libro.")
+        self.assertEqual(Orden.objects.count(), 1)
+        cliente_stripe.assert_not_called()

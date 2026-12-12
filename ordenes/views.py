@@ -1,5 +1,6 @@
 import stripe
 from django.conf import settings
+from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.mail import send_mail
 from django.http import HttpResponse, HttpResponseBadRequest
@@ -39,6 +40,11 @@ class VistaComprarLibro(LoginRequiredMixin, View):
 
     def post(self, request, pk):
         libro = get_object_or_404(Libro, pk=pk)
+        if Orden.objects.filter(
+            comprador=request.user, libro=libro, estado=Orden.Estado.PAGADA
+        ).exists():
+            messages.info(request, "Ya compraste este libro.")
+            return redirect(libro.get_absolute_url())
         orden = Orden.objects.create(
             comprador=request.user, libro=libro, precio=libro.precio
         )
