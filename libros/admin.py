@@ -1,4 +1,6 @@
 from django.contrib import admin
+from django.templatetags.static import static
+from django.utils.html import format_html
 
 from .models import Libro, Resena
 
@@ -11,6 +13,15 @@ class ResenaInline(admin.TabularInline):
 
 @admin.register(Libro)
 class LibroAdmin(admin.ModelAdmin):
-    list_display = ["titulo", "autor", "precio"]
+    list_display = ["miniatura", "titulo", "autor", "precio"]
+    list_display_links = ["titulo"]
     search_fields = ["titulo", "autor"]
     inlines = [ResenaInline]
+
+    @admin.display(description="Portada")
+    def miniatura(self, obj):
+        url = obj.portada.url if obj.portada else static("img/sin-portada.svg")
+        return format_html(
+            '<img src="{}" width="32" height="48" style="object-fit: cover; border-radius: 3px;">',
+            url,
+        )
