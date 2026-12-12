@@ -1,0 +1,13 @@
+Hola:
+
+¡Gracias por tu compra en la Librería!
+
+Confirmamos el pago de tu orden:
+- Libro: {{ orden.libro.titulo }} ({{ orden.libro.autor }})
+- Monto pagado: ${{ orden.precio }} MXN
+- Número de orden: {{ orden.id }}
+
+Puedes consultar tu historial en la sección "Mis compras".
+
+Saludos,
+El equipo de la Librería

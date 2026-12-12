@@ -17,6 +17,7 @@ from django.views.generic import (
 
 from .forms import FormularioResena
 from .models import Libro, Resena
+from ordenes.models import Orden
 
 
 class VistaListaLibros(ListView):
@@ -38,6 +39,14 @@ class VistaDetalleLibro(DetailView):
         context["ya_reseno"] = (
             self.request.user.is_authenticated
             and self.object.resenas.filter(autor=self.request.user).exists()
+        )
+        context["ya_compro"] = (
+            self.request.user.is_authenticated
+            and Orden.objects.filter(
+                comprador=self.request.user,
+                libro=self.object,
+                estado=Orden.Estado.PAGADA,
+            ).exists()
         )
         context["form"] = FormularioResena()
         return context
